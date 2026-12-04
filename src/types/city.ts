@@ -20,6 +20,8 @@ export interface AuthUser {
   createdAt: string;
   isDemo?: boolean;
   isSuperAdmin?: boolean;
+  homeLat?: number;
+  homeLng?: number;
 }
 
 export interface DbStats {
@@ -30,6 +32,7 @@ export interface DbStats {
   emergency_alerts: number;
   notifications: number;
   settings: number;
+  missing_child_cases: number;
 }
 
 export type ComplaintCategory =
@@ -157,7 +160,7 @@ export interface NotificationItem {
   id: string;
   title: Record<Language, string>;
   message: Record<Language, string>;
-  channel: '109' | 'emergency' | 'transport' | 'city';
+  channel: '109' | 'emergency' | 'transport' | 'city' | 'missing_child';
   createdAt: string;
 }
 
@@ -165,4 +168,84 @@ export interface AssistantMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
+}
+
+export type MissingChildStatus =
+  | 'pending_review'
+  | 'searching'
+  | 'found'
+  | 'closed'
+  | 'rejected';
+
+export interface MissingChildCameraMatch {
+  id: string;
+  cameraId: string;
+  cameraName: string;
+  district: string;
+  lat: number;
+  lng: number;
+  capturedAt: string;
+  similarityPct: number;
+  matchedAttributes: Record<Language, string>;
+  operatorDecision: 'pending' | 'confirmed' | 'dismissed';
+  reviewedBy?: string;
+  reviewedAt?: string;
+  distanceKm: number;
+}
+
+export interface MissingChildSighting {
+  id: string;
+  reporterUserId: string;
+  reporterName: string;
+  lat: number;
+  lng: number;
+  locationNote: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface MissingChildAuditEntry {
+  id: string;
+  action: string;
+  actorName: string;
+  actorRole: string;
+  details: string;
+  timestamp: string;
+}
+
+export interface MissingChildCase {
+  id: string;
+  caseCode: string;
+  status: MissingChildStatus;
+  reporterUserId: string;
+  reporterName: string;
+  childName: string;
+  age: number;
+  gender: 'boy' | 'girl';
+  heightCm: number;
+  clothingColor: string;
+  clothingType: string;
+  distinguishingMarks: string;
+  lastSeenTime: string;
+  lastSeenAddress: string;
+  lat: number;
+  lng: number;
+  photoDataUrl?: string;
+  parentPhone?: string;
+  searchRadiusKm: number;
+  alertSent: boolean;
+  alertSentAt?: string;
+  reachedResidentsCount: number;
+  cameraMatches: MissingChildCameraMatch[];
+  sightings: MissingChildSighting[];
+  auditLog: MissingChildAuditEntry[];
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  privacyWiped?: boolean;
+  inUserZone?: boolean;
+  createdAt: string;
+  updatedAt: string;
 }

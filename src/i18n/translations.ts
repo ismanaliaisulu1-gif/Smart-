@@ -100,6 +100,72 @@ export const UI_COPY: Record<
       emergency: string;
       departments: string;
       scenariosTitle: string;
+      missingChild: string;
+    };
+    missingChild: {
+      navLabel: string;
+      sectionTitle: string;
+      sectionSubtitle: string;
+      reportBtn: string;
+      formTitle: string;
+      childName: string;
+      age: string;
+      gender: string;
+      boy: string;
+      girl: string;
+      heightCm: string;
+      clothingColor: string;
+      clothingType: string;
+      distinguishingMarks: string;
+      lastSeenTime: string;
+      lastSeenPlace: string;
+      pickPointHint: string;
+      photoLabel: string;
+      photoPrivacyHint: string;
+      parentPhone: string;
+      phonePrivacyHint: string;
+      submitBtn: string;
+      submitting: string;
+      myCasesTitle: string;
+      noMyCases: string;
+      residentOnlyHint: string;
+      statusPending: string;
+      statusSearching: string;
+      statusFound: string;
+      statusClosed: string;
+      statusRejected: string;
+      bannerPrefix: string;
+      bannerLastSeen: string;
+      bannerCall: string;
+      iSawBtn: string;
+      sightingTitle: string;
+      sightingLocationLabel: string;
+      sightingDescLabel: string;
+      sightingSubmit: string;
+      sightingSuccess: string;
+      adminTitle: string;
+      adminSubtitle: string;
+      pendingBadge: string;
+      approveBtn: string;
+      rejectBtn: string;
+      radiusLabel: string;
+      sendAlertBtn: string;
+      smsDemoSent: string;
+      markFoundBtn: string;
+      closeCaseBtn: string;
+      privacyWipedBadge: string;
+      aiCameraTitle: string;
+      aiDisclaimer: string;
+      aiNoFaceNote: string;
+      matchConfirmBtn: string;
+      matchDismissBtn: string;
+      matchConfirmed: string;
+      matchDismissed: string;
+      sightingsTitle: string;
+      noSightings: string;
+      auditLogTitle: string;
+      parentPhoneGovLabel: string;
+      photoGovLabel: string;
     };
   }
 > = {
@@ -202,6 +268,72 @@ export const UI_COPY: Record<
       emergency: 'ТЖД және Сырдария',
       departments: 'Басқарма кабинеттері',
       scenariosTitle: 'Қала дамуының сценарийлік симуляторы',
+      missingChild: 'Бала іздеу',
+    },
+    missingChild: {
+      navLabel: 'Бала іздеу',
+      sectionTitle: 'Бала іздеу — Жоғалған бала туралы өтініш',
+      sectionSubtitle: 'Өтініш әкімдік пен ТЖД тексергеннен кейін ғана аймақ тұрғындарына хабарланады.',
+      reportBtn: 'Жоғалған бала туралы хабарлау',
+      formTitle: 'Жоғалған бала туралы өтініш формасы',
+      childName: 'Баланың аты-жөні',
+      age: 'Жасы',
+      gender: 'Жынысы',
+      boy: 'Ұл',
+      girl: 'Қыз',
+      heightCm: 'Бойы (шамамен, см)',
+      clothingColor: 'Киімінің түсі',
+      clothingType: 'Киім түрі (мыс. куртка, шалбар)',
+      distinguishingMarks: 'Ерекше белгілері',
+      lastSeenTime: 'Соңғы көрген уақыты',
+      lastSeenPlace: 'Соңғы көрген жері (картадан белгілеңіз)',
+      pickPointHint: 'Соңғы көрген орынды белгілеу үшін картаны басыңыз',
+      photoLabel: 'Фотосурет (міндетті емес)',
+      photoPrivacyHint: 'Сурет тек әкімдік пен операторға көрінеді, бала табылған соң жойылады.',
+      parentPhone: 'Ата-ананың байланыс телефоны',
+      phonePrivacyHint: 'Телефон нөмірі басқа тұрғындарға көрсетілмейді.',
+      submitBtn: 'Өтінішті жіберу',
+      submitting: 'Жіберілуде...',
+      myCasesTitle: 'Менің «Бала іздеу» өтініштерім',
+      noMyCases: 'Әзірге жоғалған бала бойынша өтініш берілмеген.',
+      residentOnlyHint: 'Өтінішті тек жүйеге кірген тұрғын бере алады.',
+      statusPending: 'Тексерілуде',
+      statusSearching: 'Іздеуде',
+      statusFound: 'Табылды',
+      statusClosed: 'Жабылды',
+      statusRejected: 'Қабылданбады',
+      bannerPrefix: 'Бала жоғалды',
+      bannerLastSeen: 'соңғы рет көрген жері',
+      bannerCall: 'Көрсеңіз 102 немесе 109-ға хабарласыңыз.',
+      iSawBtn: 'Мен көрдім',
+      sightingTitle: 'Баланы көргеніңіз туралы хабарлау',
+      sightingLocationLabel: 'Көрген орын немесе бағдар',
+      sightingDescLabel: 'Қысқаша сипаттама (қай бағытқа кетті, қасында кім болды)',
+      sightingSubmit: 'Әкімдікке жіберу',
+      sightingSuccess: 'Хабарламаңыз әкімдік пен іздеу штабына жеткізілді. Рақмет!',
+      adminTitle: 'Бала іздеу — Әкімдік және ТЖД басқару панелі',
+      adminSubtitle: 'Өтініштерді растау, іздеу радиусын белгілеу, аймаққа хабарлама жіберу және AI камера кадрларын тексеру.',
+      pendingBadge: 'Жаңа өтініш',
+      approveBtn: 'Растау',
+      rejectBtn: 'Қабылдамау',
+      radiusLabel: 'Іздеу аймағының радиусы',
+      sendAlertBtn: 'Хабарлама жіберу',
+      smsDemoSent: 'SMS жіберілді',
+      markFoundBtn: 'Бала табылды (Істі жабу)',
+      closeCaseBtn: 'Істі жабу',
+      privacyWipedBadge: 'Жеке деректер мен сурет өшірілді (тек статистика сақталды)',
+      aiCameraTitle: 'AI Камера іздеу (белгілер бойынша, бет тану ЖОҚ)',
+      aiDisclaimer: 'AI тек ұсыныс береді, шешімді оператор қабылдайды',
+      aiNoFaceNote: 'Тек киім түсі, бойы, жас шамасы, орны және уақыты бойынша талданады.',
+      matchConfirmBtn: 'Растау',
+      matchDismissBtn: 'Ұқсамайды',
+      matchConfirmed: 'Оператор растады',
+      matchDismissed: 'Ұқсамайды деп белгіленді',
+      sightingsTitle: 'Тұрғындардан түскен хабарламалар («Мен көрдім»)',
+      noSightings: 'Әзірге тұрғындардан хабарлама түспеген.',
+      auditLogTitle: 'Әрекеттер журналы (Аудит)',
+      parentPhoneGovLabel: 'Ата-ана телефоны (тек әкімдікке)',
+      photoGovLabel: 'Жүктелген фото (тек операторға)',
     },
   },
   ru: {
@@ -303,6 +435,72 @@ export const UI_COPY: Record<
       emergency: 'ЧС и Сырдарья',
       departments: 'Дашборды ведомств',
       scenariosTitle: 'Симулятор сценариев развития города',
+      missingChild: 'Поиск ребёнка',
+    },
+    missingChild: {
+      navLabel: 'Поиск ребёнка',
+      sectionTitle: 'Поиск ребёнка — Заявка о пропаже',
+      sectionSubtitle: 'Заявка проверяется акиматом и ДЧС, после чего уведомление уходит жителям выбранной зоны.',
+      reportBtn: 'Сообщить о пропаже ребёнка',
+      formTitle: 'Форма заявки о пропавшем ребёнке',
+      childName: 'Имя ребёнка',
+      age: 'Возраст',
+      gender: 'Пол',
+      boy: 'Мальчик',
+      girl: 'Девочка',
+      heightCm: 'Рост (примерно, см)',
+      clothingColor: 'Цвет одежды',
+      clothingType: 'Тип одежды (напр. куртка, брюки)',
+      distinguishingMarks: 'Особые приметы',
+      lastSeenTime: 'Время последнего появления',
+      lastSeenPlace: 'Место последнего появления (укажите на карте)',
+      pickPointHint: 'Нажмите на карту, чтобы отметить место последнего появления',
+      photoLabel: 'Фотография (необязательно)',
+      photoPrivacyHint: 'Фото видно только акимату и оператору, после закрытия дела удаляется.',
+      parentPhone: 'Телефон родителя',
+      phonePrivacyHint: 'Номер телефона скрыт от других жителей.',
+      submitBtn: 'Отправить заявку',
+      submitting: 'Отправка...',
+      myCasesTitle: 'Мои заявки по поиску ребёнка',
+      noMyCases: 'Заявок о пропаже ребёнка пока нет.',
+      residentOnlyHint: 'Подать заявку может только авторизованный житель.',
+      statusPending: 'На проверке',
+      statusSearching: 'В поиске',
+      statusFound: 'Найден',
+      statusClosed: 'Закрыто',
+      statusRejected: 'Отклонено',
+      bannerPrefix: 'Пропал ребёнок',
+      bannerLastSeen: 'последний раз видели',
+      bannerCall: 'Если видели — позвоните 102 или 109.',
+      iSawBtn: 'Я видел(а)',
+      sightingTitle: 'Сообщить, где видели ребёнка',
+      sightingLocationLabel: 'Место или ориентир',
+      sightingDescLabel: 'Краткое описание (направление движения, подробности)',
+      sightingSubmit: 'Отправить в акимат',
+      sightingSuccess: 'Ваше сообщение передано в штаб поиска и акимат. Спасибо!',
+      adminTitle: 'Поиск ребёнка — Панель управления Акимата и ДЧС',
+      adminSubtitle: 'Проверка заявок, настройка радиуса поиска, оповещение зоны и проверка кадров ИИ-камер.',
+      pendingBadge: 'Новая заявка',
+      approveBtn: 'Подтвердить',
+      rejectBtn: 'Отклонить',
+      radiusLabel: 'Радиус зоны поиска',
+      sendAlertBtn: 'Отправить уведомление',
+      smsDemoSent: 'SMS отправлено',
+      markFoundBtn: 'Ребёнок найден (Закрыть дело)',
+      closeCaseBtn: 'Закрыть дело',
+      privacyWipedBadge: 'Фото и персональные данные удалены (оставлена только статистика)',
+      aiCameraTitle: 'Поиск по ИИ-камерам (по приметам, БЕЗ распознавания лиц)',
+      aiDisclaimer: 'ИИ даёт только рекомендации, решение принимает оператор',
+      aiNoFaceNote: 'Анализ идёт только по цвету одежды, росту, возрасту, месту и времени.',
+      matchConfirmBtn: 'Подтвердить',
+      matchDismissBtn: 'Не подходит',
+      matchConfirmed: 'Подтверждено оператором',
+      matchDismissed: 'Отклонено оператором',
+      sightingsTitle: 'Сообщения жителей («Я видел»)',
+      noSightings: 'Сообщений от жителей пока не поступало.',
+      auditLogTitle: 'Журнал действий (Аудит)',
+      parentPhoneGovLabel: 'Телефон родителя (только для акимата)',
+      photoGovLabel: 'Загруженное фото (только для оператора)',
     },
   },
   en: {
@@ -404,6 +602,72 @@ export const UI_COPY: Record<
       emergency: 'Smart Emergency',
       departments: 'Department Consoles',
       scenariosTitle: 'Urban Development Scenario Simulator',
+      missingChild: 'Missing Child',
+    },
+    missingChild: {
+      navLabel: 'Missing Child',
+      sectionTitle: 'Missing Child — Civic Alert & Search',
+      sectionSubtitle: 'Reports are verified by the Akimat & Emergency Department before notifying residents in the radius.',
+      reportBtn: 'Report Missing Child',
+      formTitle: 'Missing Child Report Form',
+      childName: 'Child Name',
+      age: 'Age',
+      gender: 'Gender',
+      boy: 'Boy',
+      girl: 'Girl',
+      heightCm: 'Approx. Height (cm)',
+      clothingColor: 'Clothing Color',
+      clothingType: 'Clothing Type (e.g. jacket, pants)',
+      distinguishingMarks: 'Distinguishing Marks',
+      lastSeenTime: 'Last Seen Time',
+      lastSeenPlace: 'Last Seen Location (click on map)',
+      pickPointHint: 'Click on the map to pin the last seen location',
+      photoLabel: 'Photo (optional)',
+      photoPrivacyHint: 'Visible only to Akimat & operators; permanently deleted once resolved.',
+      parentPhone: 'Parent Contact Phone',
+      phonePrivacyHint: 'Phone number is never shown to other residents.',
+      submitBtn: 'Submit Report',
+      submitting: 'Submitting...',
+      myCasesTitle: 'My Missing Child Reports',
+      noMyCases: 'You have not submitted any missing child reports.',
+      residentOnlyHint: 'Only signed-in residents can submit a missing child report.',
+      statusPending: 'Under Review',
+      statusSearching: 'Active Search',
+      statusFound: 'Found',
+      statusClosed: 'Closed',
+      statusRejected: 'Rejected',
+      bannerPrefix: 'Missing Child Alert',
+      bannerLastSeen: 'last seen near',
+      bannerCall: 'If seen, please call 102 or 109 immediately.',
+      iSawBtn: 'I Saw Them',
+      sightingTitle: 'Report a Sighting',
+      sightingLocationLabel: 'Location or landmark where seen',
+      sightingDescLabel: 'Brief description (direction, details)',
+      sightingSubmit: 'Send to Akimat',
+      sightingSuccess: 'Your sighting has been forwarded to the Akimat search desk. Thank you!',
+      adminTitle: 'Missing Child — Akimat & Emergency Command',
+      adminSubtitle: 'Verify reports, draw search radius, notify residents in zone, and review attribute-based AI camera suggestions.',
+      pendingBadge: 'New Report',
+      approveBtn: 'Approve',
+      rejectBtn: 'Reject',
+      radiusLabel: 'Search Zone Radius',
+      sendAlertBtn: 'Send Zone Alert',
+      smsDemoSent: 'SMS sent',
+      markFoundBtn: 'Child Found (Close Case)',
+      closeCaseBtn: 'Close Case',
+      privacyWipedBadge: 'Photo and personal data wiped (anonymized statistics only)',
+      aiCameraTitle: 'AI Camera Search (Attribute-based, NO facial recognition)',
+      aiDisclaimer: 'AI provides suggestions only; operators make all decisions',
+      aiNoFaceNote: 'Matches strictly by clothing color, approx. height, age range, location, and time.',
+      matchConfirmBtn: 'Confirm',
+      matchDismissBtn: 'Not a Match',
+      matchConfirmed: 'Confirmed by operator',
+      matchDismissed: 'Dismissed by operator',
+      sightingsTitle: 'Resident Sightings ("I Saw Them")',
+      noSightings: 'No resident sightings submitted yet.',
+      auditLogTitle: 'Action Audit Log',
+      parentPhoneGovLabel: 'Parent Phone (Akimat only)',
+      photoGovLabel: 'Uploaded Photo (Operator only)',
     },
   },
 };

@@ -11,6 +11,13 @@
   html {
     font-family: var(--font-body);
     scroll-behavior: smooth;
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #0f172a;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -25,7 +32,7 @@
 .leaflet-container {
   font-family: var(--font-body);
   z-index: 1;
-  background-color: #0b162c;
+  background-color: #eef2f6;
 }
 
 .leaflet-popup-content-wrapper {

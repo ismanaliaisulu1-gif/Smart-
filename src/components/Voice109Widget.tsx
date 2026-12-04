@@ -207,19 +207,19 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
   };
 
   return (
-    <div className="bg-slate-900 text-white rounded-xl p-4 space-y-3 border border-slate-800">
+    <div className="bg-white text-slate-900 rounded-xl p-4 space-y-3 border border-slate-200 shadow-sm">
       {/* Header & Pluggable Engine Selector */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Mic className="w-4 h-4 text-cyan-400 shrink-0" />
-          <h3 className="text-sm font-bold text-white">Дауыспен 109</h3>
+          <Mic className="w-4 h-4 text-[#0B4EA2] shrink-0" />
+          <h3 className="text-sm font-bold text-slate-900">Дауыспен 109</h3>
         </div>
 
         <select
           value={engineId}
           onChange={(e) => setEngineId(e.target.value as SpeechEngineId)}
           aria-label="Сөйлеу моделі"
-          className="px-2 py-1 text-[11px] font-mono bg-slate-800 text-cyan-300 border border-slate-700 rounded-md"
+          className="px-2 py-1 text-[11px] font-mono bg-slate-50 text-[#0B4EA2] border border-slate-200 rounded-md"
         >
           <option value="web_speech_kk">Web Speech (kk-KZ)</option>
           <option value="issai_kazakh_asr">ISSAI Kazakh ASR</option>
@@ -242,7 +242,7 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
           <button
             type="button"
             onClick={handleStartMic}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold bg-cyan-500 text-slate-950 rounded-lg hover:bg-cyan-400 transition-colors"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold bg-[#0B4EA2] text-white rounded-lg hover:bg-[#093D82] transition-colors"
           >
             <Mic className="w-4 h-4" />
             Қазақша айту
@@ -253,7 +253,7 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
           type="button"
           onClick={() => setShowTextFallback((v) => !v)}
           aria-label="Мәтінмен енгізу"
-          className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 rounded-lg hover:bg-slate-700"
+          className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-100"
         >
           <Edit3 className="w-3.5 h-3.5" />
           Мәтін
@@ -261,18 +261,18 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
       </div>
 
       {errorHint && (
-        <div className="text-xs text-amber-300 font-medium">{errorHint}</div>
+        <div className="text-xs text-amber-700 font-medium">{errorHint}</div>
       )}
 
       {/* Live Speech Transcript */}
       {(transcript || stage === 'listening') && (
-        <div className="p-3 bg-slate-800/90 border border-slate-700 rounded-lg text-xs text-slate-100 min-h-[42px]">
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 min-h-[42px]">
           {transcript || 'Тыңдап тұрмын...'}
         </div>
       )}
 
       {stage === 'analyzing' && (
-        <div className="flex items-center gap-2 text-xs text-cyan-300">
+        <div className="flex items-center gap-2 text-xs text-[#0B4EA2]">
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
           Талдауда...
         </div>
@@ -286,7 +286,7 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
             placeholder="Мысалы: Әйтеке би көшесі 45-үй шам жанбайды"
-            className="w-full px-3 py-2 text-xs bg-slate-800 text-white placeholder:text-slate-400 border border-slate-700 rounded-lg focus:outline-none focus:border-cyan-500"
+            className="w-full px-3 py-2 text-xs bg-slate-50 text-slate-900 placeholder:text-slate-400 border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B4EA2]"
           />
           {stage === 'editing' && (
             <input
@@ -294,13 +294,13 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
               value={editAddress}
               onChange={(e) => setEditAddress(e.target.value)}
               placeholder="Мекенжай"
-              className="w-full px-3 py-1.5 text-xs bg-slate-800 text-white border border-slate-700 rounded-lg focus:outline-none focus:border-cyan-500"
+              className="w-full px-3 py-1.5 text-xs bg-slate-50 text-slate-900 border border-slate-200 rounded-lg focus:outline-none focus:border-[#0B4EA2]"
             />
           )}
           <button
             type="button"
             onClick={() => void analyzeTranscript(transcript)}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-slate-700 text-white rounded-lg hover:bg-slate-600"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold bg-slate-800 text-white rounded-lg hover:bg-slate-700"
           >
             <Send className="w-3.5 h-3.5" />
             ЖИ талдау
@@ -310,23 +310,23 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
 
       {/* AI Result + Literary Kazakh TTS Reply + Иә/Жоқ */}
       {parsed && (stage === 'confirm' || stage === 'editing') && (
-        <div className="p-3 bg-slate-950 border border-slate-700 rounded-lg space-y-2.5 text-xs">
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5 text-xs">
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <div className="text-[10px] text-slate-400">Санат</div>
-              <div className="font-semibold text-cyan-300 truncate">{parsed.categoryKk}</div>
+              <div className="text-[10px] text-slate-500">Санат</div>
+              <div className="font-semibold text-[#0B4EA2] truncate">{parsed.categoryKk}</div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-400">Мекенжай</div>
-              <div className="font-semibold text-white truncate">
+              <div className="text-[10px] text-slate-500">Мекенжай</div>
+              <div className="font-semibold text-slate-900 truncate">
                 {stage === 'editing' ? editAddress : parsed.addressKk}
               </div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-400">Шұғылдығы</div>
+              <div className="text-[10px] text-slate-500">Шұғылдығы</div>
               <div
                 className={`font-bold ${
-                  parsed.urgency === 'Шұғыл' ? 'text-red-400' : 'text-emerald-400'
+                  parsed.urgency === 'Шұғыл' ? 'text-red-600' : 'text-emerald-700'
                 }`}
               >
                 {parsed.urgency}
@@ -334,20 +334,20 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
             </div>
           </div>
 
-          <div className="p-2.5 bg-slate-900 rounded border border-slate-800 flex items-start justify-between gap-2">
-            <span className="text-slate-100 leading-snug">{parsed.ttsReplyKk}</span>
+          <div className="p-2.5 bg-white rounded border border-slate-200 flex items-start justify-between gap-2">
+            <span className="text-slate-800 leading-snug">{parsed.ttsReplyKk}</span>
             <button
               type="button"
               onClick={() => pipelineRef.current.tts.speak(parsed.ttsReplyKk)}
               aria-label="Қайта оқу"
-              className="p-1 text-cyan-400 hover:text-cyan-300 shrink-0"
+              className="p-1 text-[#0B4EA2] hover:text-[#093D82] shrink-0"
             >
               <Volume2 className="w-4 h-4" />
             </button>
           </div>
 
           {listeningConfirm && (
-            <div className="text-[11px] text-cyan-300 font-mono">
+            <div className="text-[11px] text-[#0B4EA2] font-mono">
               «Иә» немесе «Жоқ» деңіз...
             </div>
           )}
@@ -359,7 +359,7 @@ export const Voice109Widget: React.FC<Voice109WidgetProps> = ({
                 setStage('editing');
                 setShowTextFallback(true);
               }}
-              className="inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 rounded-lg hover:bg-slate-700"
+              className="inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold bg-white text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-100"
             >
               <X className="w-3.5 h-3.5" />
               Жоқ (Түзету)

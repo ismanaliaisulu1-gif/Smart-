@@ -182,18 +182,18 @@ export const MobilityModule: React.FC<MobilityModuleProps> = ({
         </div>
 
         {/* Official Partner Taxi Card */}
-        <div className="lg:col-span-5 bg-slate-900 text-white rounded-xl p-6 flex flex-col justify-between space-y-5">
+        <div className="lg:col-span-5 bg-white border border-slate-200 text-slate-900 rounded-xl p-6 flex flex-col justify-between space-y-5 shadow-sm">
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-cyan-400">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#0B4EA2]">
               <ShieldCheck className="w-4 h-4" />
               {copy.taxi.partnerLabel}
             </div>
-            <h3 className="text-lg font-semibold mt-1">{copy.taxi.title}</h3>
-            <p className="text-xs text-slate-300 mt-2 leading-relaxed">{copy.taxi.subtitle}</p>
+            <h3 className="text-lg font-semibold text-slate-900 mt-1">{copy.taxi.title}</h3>
+            <p className="text-xs text-slate-600 mt-2 leading-relaxed">{copy.taxi.subtitle}</p>
           </div>
 
           <div className="space-y-2">
-            <div className="text-xs text-slate-400">Quick Tourist & Resident Presets</div>
+            <div className="text-xs text-slate-500 font-medium">Quick Tourist & Resident Presets</div>
             <div className="grid grid-cols-2 gap-2">
               {TAXI_PRESET_LOCATIONS.slice(0, 4).map((preset) => (
                 <button
@@ -206,12 +206,12 @@ export const MobilityModule: React.FC<MobilityModuleProps> = ({
                       lng: preset.lng,
                     })
                   }
-                  className="text-left p-2.5 bg-slate-800 border border-slate-700 rounded-lg hover:border-cyan-500 transition-colors"
+                  className="text-left p-2.5 bg-slate-50 border border-slate-200 rounded-lg hover:border-[#0B4EA2] hover:bg-white transition-colors"
                 >
-                  <div className="text-xs font-medium text-white truncate">
+                  <div className="text-xs font-semibold text-slate-900 truncate">
                     {preset.name[language]}
                   </div>
-                  <div className="text-[11px] text-slate-400 truncate">{preset.address}</div>
+                  <div className="text-[11px] text-slate-500 truncate">{preset.address}</div>
                 </button>
               ))}
             </div>
@@ -221,7 +221,7 @@ export const MobilityModule: React.FC<MobilityModuleProps> = ({
             href={getQajetTaxiUrl()}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full min-h-12 inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-slate-950 bg-cyan-400 rounded-lg hover:bg-cyan-300 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150"
+            className="w-full min-h-12 inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold text-white bg-[#0B4EA2] rounded-lg hover:bg-[#093D82] hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150"
           >
             <CarTaxiFront className="w-4 h-4" />
             {copy.taxi.ctaBtn}

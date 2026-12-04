@@ -1,5 +1,6 @@
 import React from 'react';
 import { Bell, Bus, FileText, MapPin, Mic, Navigation, ShieldAlert } from 'lucide-react';
+import { MissingChildResidentModule } from './MissingChildResidentModule.tsx';
 import { RoadRepairWidget } from './RoadRepairWidget.tsx';
 import { SafeRouteWidget } from './SafeRouteWidget.tsx';
 import { BUS_STOPS, DEPARTMENT_META } from '../data/kyzylordaData.ts';
@@ -10,16 +11,20 @@ import type {
   ComplaintRecord,
   EmergencyAlert,
   Language,
+  MissingChildCase,
   NotificationItem,
 } from '../types/city.ts';
 
 interface ResidentDashboardProps {
   language: Language;
   user: AuthUser;
+  token: string | null;
   complaints: ComplaintRecord[];
   cameraIncidents?: CameraIncident[];
   emergencyAlerts: EmergencyAlert[];
   notifications: NotificationItem[];
+  missingChildCases: MissingChildCase[];
+  onMissingChildUpdated: (next: MissingChildCase[]) => void;
   onGoTo109: () => void;
   onGoToMap: () => void;
   onGoToMobility: () => void;
@@ -29,10 +34,13 @@ interface ResidentDashboardProps {
 export const ResidentDashboard: React.FC<ResidentDashboardProps> = ({
   language,
   user,
+  token,
   complaints,
   cameraIncidents = [],
   emergencyAlerts,
   notifications,
+  missingChildCases,
+  onMissingChildUpdated,
   onGoTo109,
   onGoToMap,
   onGoToMobility,
@@ -59,6 +67,13 @@ export const ResidentDashboard: React.FC<ResidentDashboardProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href="#missing-child-resident"
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-red-700 rounded-lg hover:bg-red-800 transition-colors whitespace-nowrap"
+          >
+            <ShieldAlert className="w-3.5 h-3.5" />
+            {copy.missingChild.navLabel}
+          </a>
           <button
             type="button"
             onClick={onGoTo109}
@@ -113,6 +128,20 @@ export const ResidentDashboard: React.FC<ResidentDashboardProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Missing Child Report & Status Tracker (Authenticated Residents Only) */}
+      {token && (
+        <MissingChildResidentModule
+          language={language}
+          user={user}
+          token={token}
+          cases={missingChildCases}
+          complaints={complaints}
+          cameraIncidents={cameraIncidents}
+          emergencyAlerts={emergencyAlerts}
+          onCasesUpdated={onMissingChildUpdated}
+        />
+      )}
 
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         {/* My 109 Reports */}

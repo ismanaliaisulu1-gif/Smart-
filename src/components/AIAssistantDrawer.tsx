@@ -96,23 +96,24 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({ language, 
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-[800] inline-flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-white bg-slate-900 border border-cyan-500/40 rounded-xl shadow-xl hover:bg-slate-800 transition-colors"
+          className="fixed bottom-5 right-5 z-[800] inline-flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-white bg-[#0B4EA2] border border-[#093D82] rounded-xl shadow-lg hover:bg-[#093D82] transition-colors"
         >
-          <Sparkles className="w-4 h-4 text-cyan-400" />
+          <Sparkles className="w-4 h-4 text-sky-200" />
           <span className="whitespace-nowrap">{copy.actions.askAi}</span>
         </button>
       )}
 
       {open && (
         <div className="fixed bottom-5 right-5 z-[850] w-[390px] max-w-[calc(100vw-2rem)] h-[540px] max-h-[calc(100vh-3rem)] bg-white border border-slate-200 rounded-xl shadow-2xl flex flex-col overflow-hidden">
-          <div className="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3">
+          <div className="h-1 bg-gradient-to-r from-[#0077C8] via-[#0B4EA2] to-[#C8962E]" />
+          <div className="px-4 py-3.5 bg-white border-b border-slate-200 text-slate-900 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-cyan-600 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[#0B4EA2] flex items-center justify-center">
                 <Bot className="w-4 h-4 text-white" />
               </div>
               <div>
-                <div className="text-sm font-semibold">QYZYLORDA SMART AI</div>
-                <div className="text-[11px] text-slate-300">
+                <div className="text-sm font-semibold text-slate-900">QYZYLORDA SMART AI</div>
+                <div className="text-[11px] text-slate-500">
                   KK · RU · EN Multilingual Assistant
                 </div>
               </div>
@@ -121,7 +122,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({ language, 
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close AI assistant"
-              className="text-slate-400 hover:text-white"
+              className="text-slate-400 hover:text-slate-700"
             >
               <X className="w-5 h-5" />
             </button>
@@ -137,7 +138,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({ language, 
                 <div
                   className={`max-w-[85%] px-3.5 py-2.5 rounded-xl text-sm leading-relaxed whitespace-pre-wrap ${
                     msg.role === 'user'
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-[#0B4EA2] text-white'
                       : 'bg-white border border-slate-200 text-slate-800'
                   }`}
                 >

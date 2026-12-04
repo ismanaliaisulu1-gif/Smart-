@@ -11,6 +11,7 @@ import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AuthModal } from './components/AuthModal.tsx';
 import { CityMap } from './components/CityMap.tsx';
 import { HomeLanding } from './components/HomeLanding.tsx';
+import { MissingChildAlertBanner } from './components/MissingChildAlertBanner.tsx';
 import { MobilityModule } from './components/MobilityModule.tsx';
 import { PartnerTaxiModal } from './components/PartnerTaxiModal.tsx';
 import { ResidentDashboard } from './components/ResidentDashboard.tsx';
@@ -26,6 +27,7 @@ import type {
   EmergencyAlert,
   EmergencyThresholds,
   Language,
+  MissingChildCase,
   NotificationItem,
   UserRole,
 } from './types/city.ts';
@@ -62,9 +64,27 @@ export default function App() {
     updatedBy: 'Emergency Department',
   });
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [missingChildCases, setMissingChildCases] = useState<MissingChildCase[]>([]);
   const [loadingData, setLoadingData] = useState(true);
 
   const copy = UI_COPY[language];
+
+  const refreshMissingChildCases = (authToken: string | null) => {
+    const headers: Record<string, string> = {};
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    fetch('/api/missing-child', { headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.cases)) {
+          setMissingChildCases(data.cases);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load missing child cases:', err);
+      });
+  };
 
   useEffect(() => {
     let active = true;
@@ -88,6 +108,10 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    refreshMissingChildCases(token);
+  }, [token, user?.id]);
 
   const handleAuthenticated = (nextUser: AuthUser, nextToken: string) => {
     setUser(nextUser);
@@ -174,21 +198,24 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex flex-col bg-white text-slate-900">
+      {/* Official Institutional Accent Ribbon */}
+      <div className="h-1 bg-gradient-to-r from-[#0077C8] via-[#0B4EA2] to-[#C8962E]" />
+
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
-      <header className="bg-slate-950 text-white border-b border-slate-800">
+      <header className="bg-white text-slate-900 border-b border-slate-200">
         <div className="max-w-[1440px] mx-auto px-6 py-4 flex items-center justify-between gap-8">
           {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
             onClick={() => navigateTo('home')}
-            className="text-base sm:text-lg font-display font-bold tracking-tight text-white whitespace-nowrap shrink-0 text-left"
+            className="text-base sm:text-lg font-display font-bold tracking-tight text-[#0B4EA2] whitespace-nowrap shrink-0 text-left hover:text-[#093D82] transition-colors"
           >
             {copy.brand}
           </button>
 
           {/* Zone 2: 5 concise single-line nav links */}
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-300">
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-600">
             {(
               [
                 { id: 'map', label: copy.nav.cityMap },
@@ -204,8 +231,8 @@ export default function App() {
                 onClick={() => navigateTo(item.id)}
                 className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors border-b-2 ${
                   activeView === item.id
-                    ? 'text-white border-cyan-400'
-                    : 'border-transparent hover:text-white hover:border-slate-600'
+                    ? 'text-[#0B4EA2] border-[#0B4EA2] font-semibold'
+                    : 'border-transparent hover:text-[#0B4EA2] hover:border-slate-300'
                 }`}
               >
                 {item.label}
@@ -219,7 +246,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 rounded-lg hover:bg-cyan-300 transition-colors whitespace-nowrap shrink-0"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0B4EA2] rounded-lg hover:bg-[#093D82] transition-colors whitespace-nowrap shrink-0"
               >
                 {copy.actions.signOut}
               </button>
@@ -227,7 +254,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openAuthForRole('resident')}
-                className="px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 rounded-lg hover:bg-cyan-300 transition-colors whitespace-nowrap shrink-0"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0B4EA2] rounded-lg hover:bg-[#093D82] transition-colors whitespace-nowrap shrink-0"
               >
                 {copy.actions.signIn}
               </button>
@@ -237,7 +264,7 @@ export default function App() {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="lg:hidden p-2 text-slate-300 hover:text-white"
+              className="lg:hidden p-2 text-slate-600 hover:text-[#0B4EA2]"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -246,7 +273,7 @@ export default function App() {
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden px-6 pb-4 pt-2 border-t border-slate-800 space-y-2">
+          <div className="lg:hidden px-6 pb-4 pt-2 border-t border-slate-200 bg-white space-y-2">
             {(
               [
                 { id: 'map', label: copy.nav.cityMap },
@@ -260,7 +287,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => navigateTo(item.id)}
-                className="block w-full text-left py-2 text-sm font-medium text-slate-200 hover:text-cyan-400"
+                className="block w-full text-left py-2 text-sm font-medium text-slate-700 hover:text-[#0B4EA2]"
               >
                 {item.label}
               </button>
@@ -283,13 +310,13 @@ export default function App() {
       )}
 
       {/* Compact Utility & Language Toolbar below Header */}
-      <div className="bg-slate-900 border-b border-slate-800 text-slate-300">
+      <div className="bg-slate-50 border-b border-slate-200 text-slate-600">
         <div className="max-w-[1440px] mx-auto px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             {user ? (
               <span>
                 {user.name} ·{' '}
-                <strong className="text-white font-medium">
+                <strong className="text-slate-900 font-semibold">
                   {user.role === 'government' && user.department
                     ? DEPARTMENT_META[user.department].name[language]
                     : copy.roles[user.role]}
@@ -305,13 +332,13 @@ export default function App() {
               href={getQajetTaxiUrl()}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-cyan-400 hover:text-cyan-300 font-medium whitespace-nowrap transition-transform duration-150 active:scale-[0.98]"
+              className="inline-flex items-center gap-1.5 text-[#0B4EA2] hover:text-[#093D82] font-semibold whitespace-nowrap transition-transform duration-150 active:scale-[0.98]"
             >
               <Navigation className="w-3.5 h-3.5" />
               {copy.actions.orderTaxi}
             </a>
 
-            <div className="flex items-center gap-1 bg-slate-800 p-0.5 rounded-md">
+            <div className="flex items-center gap-1 bg-white border border-slate-200 p-0.5 rounded-md">
               <Globe className="w-3.5 h-3.5 text-slate-400 mx-1.5" />
               {(['kk', 'ru', 'en'] as const).map((lang) => (
                 <button
@@ -320,8 +347,8 @@ export default function App() {
                   onClick={() => setLanguage(lang)}
                   className={`px-2 py-1 text-[11px] font-semibold rounded transition-colors ${
                     language === lang
-                      ? 'bg-cyan-600 text-white'
-                      : 'text-slate-300 hover:text-white'
+                      ? 'bg-[#0B4EA2] text-white'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {lang.toUpperCase()}
@@ -331,6 +358,16 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {/* Red Zone Alert Banner for Approved Active Missing Child Cases */}
+      <MissingChildAlertBanner
+        language={language}
+        user={user}
+        token={token}
+        cases={missingChildCases}
+        onRequireAuth={() => openAuthForRole('resident')}
+        onSightingSubmitted={() => refreshMissingChildCases(token)}
+      />
 
       {/* Main Content */}
       <main className="flex-1">
@@ -362,7 +399,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openPartnerTaxi()}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-cyan-600 rounded-lg hover:bg-cyan-700"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0B4EA2] rounded-lg hover:bg-[#093D82] transition-colors"
               >
                 <Navigation className="w-3.5 h-3.5" />
                 {copy.actions.orderTaxi}
@@ -425,10 +462,13 @@ export default function App() {
               <ResidentDashboard
                 language={language}
                 user={user}
+                token={token}
                 complaints={complaints}
                 cameraIncidents={cameraIncidents}
                 emergencyAlerts={emergencyAlerts}
                 notifications={notifications}
+                missingChildCases={missingChildCases}
+                onMissingChildUpdated={setMissingChildCases}
                 onGoTo109={() => navigateTo('ai109')}
                 onGoToMap={() => navigateTo('map')}
                 onGoToMobility={() => navigateTo('mobility')}
@@ -456,25 +496,28 @@ export default function App() {
                 cameraIncidents={cameraIncidents}
                 emergencyAlerts={emergencyAlerts}
                 emergencyThresholds={emergencyThresholds}
+                missingChildCases={missingChildCases}
                 onComplaintsUpdated={setComplaints}
                 onCameraIncidentsUpdated={setCameraIncidents}
                 onThresholdsUpdated={setEmergencyThresholds}
                 onAlertsUpdated={setEmergencyAlerts}
+                onMissingChildUpdated={setMissingChildCases}
+                onNotificationsUpdated={setNotifications}
               />
             )}
           </div>
         )}
       </main>
 
-      {/* Quiet Footer */}
+      {/* Quiet Official Footer */}
       <footer
-        className={`bg-slate-950 text-slate-400 border-t border-slate-800 ${
+        className={`bg-slate-50 text-slate-500 border-t border-slate-200 ${
           activeView === 'home' ? 'mt-0' : 'mt-12'
         }`}
       >
         <div className="max-w-[1440px] mx-auto px-6 py-6 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div>
-            <span className="font-semibold text-white">QYZYLORDA SMART AI</span> · One City, One
+            <span className="font-semibold text-slate-900">QYZYLORDA SMART AI</span> · One City, One
             Map, One Intelligent Digital Ecosystem
           </div>
           <div className="flex flex-wrap items-center gap-4">

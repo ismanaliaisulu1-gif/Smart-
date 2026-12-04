@@ -85,6 +85,7 @@ interface CityMapProps {
   onOrderTaxiTo?: (place: { name: string; lat: number; lng: number }) => void;
   heightClass?: string;
   defaultViewMode?: '2d' | '3d';
+  hide3dButton?: boolean;
   brigadeVehicles?: MapBrigadeVehicle[];
   sensors?: MapSensorPoint[];
   heatmapPoints?: MapHeatmapPoint[];
@@ -100,6 +101,23 @@ interface CityMapProps {
     comparison?: SafeRouteComparison | null;
   };
   roadRepairs?: RoadRepairItem[];
+  searchCircleOverlay?: {
+    lat: number;
+    lng: number;
+    radiusMeters: number;
+    label?: string;
+    sightings?: Array<{ lat: number; lng: number; label: string }>;
+    cameraMatches?: Array<{ lat: number; lng: number; cameraId: string; label: string }>;
+  } | null;
+}
+
+function escapeMapHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 interface SelectedFeature {
@@ -156,6 +174,7 @@ export const CityMap: React.FC<CityMapProps> = ({
   onOrderTaxiTo,
   heightClass = 'h-[360px]',
   defaultViewMode = '2d',
+  hide3dButton = false,
   brigadeVehicles = [],
   sensors = [],
   heatmapPoints = [],
@@ -167,6 +186,7 @@ export const CityMap: React.FC<CityMapProps> = ({
   onPickAB,
   safeRouteOverlay,
   roadRepairs = ROAD_REPAIRS,
+  searchCircleOverlay = null,
 }) => {
   const copy = UI_COPY[language];
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -174,7 +194,7 @@ export const CityMap: React.FC<CityMapProps> = ({
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [viewMode, setViewMode] = useState<'2d' | '3d'>(defaultViewMode);
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>(hide3dButton ? '2d' : defaultViewMode);
   const [searchQuery, setSearchQuery] = useState('');
   const [showLayerMenu, setShowLayerMenu] = useState(false);
   const [selectedFeature, setSelectedFeature] = useState<SelectedFeature | null>(null);
@@ -616,6 +636,40 @@ export const CityMap: React.FC<CityMapProps> = ({
         }).addTo(group);
       }
     }
+
+    // 13. Missing Child Search Radius Circle, Sightings & AI Camera Suggestions
+    if (searchCircleOverlay) {
+      L.circle([searchCircleOverlay.lat, searchCircleOverlay.lng], {
+        radius: searchCircleOverlay.radiusMeters,
+        color: '#dc2626',
+        fillColor: '#dc2626',
+        fillOpacity: 0.14,
+        weight: 2.5,
+      }).addTo(group);
+
+      const centerMarker = L.marker([searchCircleOverlay.lat, searchCircleOverlay.lng], {
+        icon: makeCircleIcon('#dc2626', '!', 30),
+      }).addTo(group);
+      if (searchCircleOverlay.label) {
+        centerMarker.bindPopup(`<strong>${escapeMapHtml(searchCircleOverlay.label)}</strong>`);
+      }
+
+      for (const s of searchCircleOverlay.sightings || []) {
+        L.marker([s.lat, s.lng], {
+          icon: makeCircleIcon('#d97706', 'EYE', 26),
+        })
+          .bindPopup(`<strong>${escapeMapHtml(s.label)}</strong>`)
+          .addTo(group);
+      }
+
+      for (const cm of searchCircleOverlay.cameraMatches || []) {
+        L.marker([cm.lat, cm.lng], {
+          icon: makeCircleIcon('#0B4EA2', 'AI', 26),
+        })
+          .bindPopup(`<strong>${escapeMapHtml(cm.cameraId)}</strong><br/>${escapeMapHtml(cm.label)}`)
+          .addTo(group);
+      }
+    }
   }, [
     viewMode,
     layers,
@@ -631,6 +685,7 @@ export const CityMap: React.FC<CityMapProps> = ({
     onSelectCameraIncident,
     roadRepairs,
     safeRouteOverlay,
+    searchCircleOverlay,
   ]);
 
   // Render Interactive 3D City Twin Canvas
@@ -891,17 +946,19 @@ export const CityMap: React.FC<CityMapProps> = ({
             >
               {copy.map.mode2d}
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('3d')}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                viewMode === '3d'
-                  ? 'bg-cyan-600 text-white'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {copy.map.mode3d}
-            </button>
+            {!hide3dButton && (
+              <button
+                type="button"
+                onClick={() => setViewMode('3d')}
+                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  viewMode === '3d'
+                    ? 'bg-cyan-600 text-white'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {copy.map.mode3d}
+              </button>
+            )}
           </div>
         </div>
       </div>

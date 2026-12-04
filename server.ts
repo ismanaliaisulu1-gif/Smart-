@@ -11,13 +11,16 @@ import type {
   ComplaintStatus,
   DepartmentId,
   Language,
+  MissingChildCase,
   UserRole,
 } from './src/types/city.ts';
 import {
   ensureSuperAdmin,
+  generateAttributeCameraMatches,
   getDb,
   getDbStats,
   hashPassword,
+  haversineKmServer,
   persistDb,
   sanitizeUser,
   verifyPassword,
@@ -27,6 +30,7 @@ import {
   requireRole,
   requireSuperAdmin,
   signSessionToken,
+  verifySessionToken,
   type AuthenticatedRequest,
 } from './src/server/auth.ts';
 import {
@@ -158,6 +162,8 @@ async function startServer() {
       department: assignedDept,
       preferredLanguage: lang,
       createdAt: new Date().toISOString(),
+      homeLat: role === 'resident' ? 44.8484 : undefined,
+      homeLng: role === 'resident' ? 65.4906 : undefined,
       passwordHash: hash,
       passwordSalt: salt,
     };
@@ -219,6 +225,72 @@ async function startServer() {
 
   app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
     res.json({ user: req.authUser });
+  });
+
+  app.get('/api/auth/superadmin-status', (_req, res) => {
+    const viaEnv = Boolean(
+      process.env.SUPERADMIN_EMAIL?.trim() &&
+        (process.env.SUPERADMIN_PASSWORD?.length ?? 0) >= 8
+    );
+    const db = getDb();
+    const hasSuperAdmin = db.users.some((u) => u.isSuperAdmin);
+    res.json({ configured: viaEnv || hasSuperAdmin, viaEnv });
+  });
+
+  app.post('/api/auth/superadmin-setup', (req, res) => {
+    const viaEnv = Boolean(
+      process.env.SUPERADMIN_EMAIL?.trim() &&
+        (process.env.SUPERADMIN_PASSWORD?.length ?? 0) >= 8
+    );
+    const db = getDb();
+    if (viaEnv || db.users.some((u) => u.isSuperAdmin)) {
+      res.status(409).json({ error: 'Super Admin account is already configured.' });
+      return;
+    }
+
+    const { name, email, password, preferredLanguage } = req.body ?? {};
+    const cleanName = typeof name === 'string' && name.trim().length >= 2 ? name.trim().slice(0, 80) : 'Super Admin';
+    if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      res.status(400).json({ error: 'Please provide a valid email address.' });
+      return;
+    }
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      res.status(400).json({ error: 'Super Admin password must be at least 8 characters.' });
+      return;
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
+
+    const lang: Language =
+      preferredLanguage === 'kk' || preferredLanguage === 'ru' || preferredLanguage === 'en'
+        ? preferredLanguage
+        : 'kk';
+
+    const { hash, salt } = hashPassword(password);
+    const superAdmin = {
+      id: 'superadmin',
+      name: cleanName,
+      email: normalizedEmail,
+      role: 'government' as const,
+      department: 'administration' as const,
+      preferredLanguage: lang,
+      createdAt: new Date().toISOString(),
+      isDemo: false,
+      isSuperAdmin: true,
+      passwordHash: hash,
+      passwordSalt: salt,
+    };
+
+    db.users.unshift(superAdmin);
+    persistDb();
+
+    const publicUser = sanitizeUser(superAdmin);
+    const token = signSessionToken(publicUser);
+    res.status(201).json({ user: publicUser, token });
   });
 
   // --- SUPER ADMIN ROLE SWITCHING & DB TELEMETRY ---
@@ -657,6 +729,565 @@ async function startServer() {
       });
     }
   );
+
+  // --- MISSING CHILD MODULE (БАЛА ІЗДЕУ) ---
+  const SAFE_IMAGE_DATA_URL = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+  const getOptionalAuthUser = (req: express.Request) => {
+    const header = req.headers.authorization;
+    if (!header || !header.startsWith('Bearer ')) return null;
+    return verifySessionToken(header.slice('Bearer '.length).trim());
+  };
+
+  const isMissingChildAdmin = (u: AuthenticatedRequest['authUser'] | null | undefined): boolean =>
+    Boolean(
+      u &&
+        u.role === 'government' &&
+        (u.department === 'administration' || u.department === 'emergency' || u.isSuperAdmin)
+    );
+
+  const sanitizeMissingChildForViewer = (
+    c: MissingChildCase,
+    viewer: AuthenticatedRequest['authUser'] | null
+  ): MissingChildCase | null => {
+    const userLat = typeof viewer?.homeLat === 'number' ? viewer.homeLat : 44.8489;
+    const userLng = typeof viewer?.homeLng === 'number' ? viewer.homeLng : 65.4912;
+    const inUserZone = haversineKmServer(userLat, userLng, c.lat, c.lng) <= c.searchRadiusKm;
+
+    if (isMissingChildAdmin(viewer)) {
+      return { ...c, inUserZone };
+    }
+
+    if (viewer && viewer.id === c.reporterUserId) {
+      return {
+        ...c,
+        parentPhone: undefined,
+        photoDataUrl: undefined, // Photo strictly visible only to Akimat & operators
+        cameraMatches: [],
+        auditLog: [],
+        sightings: c.sightings.map((s) => ({
+          ...s,
+          reporterName: 'Тұрғын / Resident',
+        })),
+        inUserZone,
+      };
+    }
+
+    // Other residents / guests see ONLY approved active searching cases with alert sent, without PII/photo/phone
+    if (c.status === 'searching' && c.alertSent) {
+      return {
+        id: c.id,
+        caseCode: c.caseCode,
+        status: c.status,
+        reporterUserId: '',
+        reporterName: '',
+        childName: '',
+        age: c.age,
+        gender: c.gender,
+        heightCm: c.heightCm,
+        clothingColor: c.clothingColor,
+        clothingType: c.clothingType,
+        distinguishingMarks: c.distinguishingMarks,
+        lastSeenTime: c.lastSeenTime,
+        lastSeenAddress: c.lastSeenAddress,
+        lat: c.lat,
+        lng: c.lng,
+        searchRadiusKm: c.searchRadiusKm,
+        alertSent: c.alertSent,
+        alertSentAt: c.alertSentAt,
+        reachedResidentsCount: c.reachedResidentsCount,
+        cameraMatches: [],
+        sightings: [],
+        auditLog: [],
+        inUserZone,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+      };
+    }
+
+    return null;
+  };
+
+  const sortMissingChildCases = (list: MissingChildCase[]): MissingChildCase[] => {
+    const rank: Record<MissingChildCase['status'], number> = {
+      pending_review: 0,
+      searching: 1,
+      found: 2,
+      closed: 3,
+      rejected: 4,
+    };
+    return [...list].sort((a, b) => {
+      const diff = rank[a.status] - rank[b.status];
+      if (diff !== 0) return diff;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  };
+
+  app.get('/api/missing-child', (req, res) => {
+    const viewer = getOptionalAuthUser(req);
+    const db = getDb();
+    const visible = sortMissingChildCases(db.missingChildCases)
+      .map((c) => sanitizeMissingChildForViewer(c, viewer))
+      .filter((item): item is MissingChildCase => item !== null);
+    res.json({ cases: visible });
+  });
+
+  app.post(
+    '/api/missing-child',
+    requireAuth,
+    requireRole(['resident']),
+    (req: AuthenticatedRequest, res) => {
+      const {
+        childName,
+        age,
+        gender,
+        heightCm,
+        clothingColor,
+        clothingType,
+        distinguishingMarks,
+        lastSeenTime,
+        lastSeenAddress,
+        lat,
+        lng,
+        photoDataUrl,
+        parentPhone,
+      } = req.body ?? {};
+
+      if (typeof childName !== 'string' || childName.trim().length < 2 || childName.trim().length > 80) {
+        res.status(400).json({ error: 'Child name is required (2–80 characters).' });
+        return;
+      }
+      const parsedAge = Number(age);
+      if (!Number.isFinite(parsedAge) || parsedAge < 1 || parsedAge > 17) {
+        res.status(400).json({ error: 'Child age must be between 1 and 17.' });
+        return;
+      }
+      const parsedHeight = Number(heightCm);
+      if (!Number.isFinite(parsedHeight) || parsedHeight < 45 || parsedHeight > 200) {
+        res.status(400).json({ error: 'Approximate height must be between 45 and 200 cm.' });
+        return;
+      }
+      if (typeof clothingColor !== 'string' || clothingColor.trim().length < 2) {
+        res.status(400).json({ error: 'Clothing color is required.' });
+        return;
+      }
+      if (typeof clothingType !== 'string' || clothingType.trim().length < 2) {
+        res.status(400).json({ error: 'Clothing type is required.' });
+        return;
+      }
+      if (typeof lastSeenTime !== 'string' || lastSeenTime.trim().length < 2) {
+        res.status(400).json({ error: 'Last seen time is required.' });
+        return;
+      }
+      if (typeof lastSeenAddress !== 'string' || lastSeenAddress.trim().length < 2) {
+        res.status(400).json({ error: 'Last seen location is required.' });
+        return;
+      }
+      if (
+        typeof lat !== 'number' ||
+        typeof lng !== 'number' ||
+        Number.isNaN(lat) ||
+        Number.isNaN(lng) ||
+        lat < 43 ||
+        lat > 47 ||
+        lng < 60 ||
+        lng > 69
+      ) {
+        res.status(400).json({ error: 'Valid Kyzylorda map coordinates are required.' });
+        return;
+      }
+      if (typeof parentPhone !== 'string' || parentPhone.trim().length < 7 || parentPhone.trim().length > 30) {
+        res.status(400).json({ error: 'Valid parent contact phone is required.' });
+        return;
+      }
+
+      let safePhoto: string | undefined;
+      if (typeof photoDataUrl === 'string' && photoDataUrl.trim().length > 0) {
+        if (photoDataUrl.length > 3_500_000 || !SAFE_IMAGE_DATA_URL.test(photoDataUrl)) {
+          res.status(400).json({ error: 'Photo must be a valid PNG, JPEG, or WebP image under 2.5 MB.' });
+          return;
+        }
+        safePhoto = photoDataUrl;
+      }
+
+      const db = getDb();
+      const now = new Date().toISOString();
+      const caseCode = `MC-KZO-${Math.floor(100 + Math.random() * 900)}`;
+      const newCase: MissingChildCase = {
+        id: `mc-${crypto.randomUUID().slice(0, 8)}`,
+        caseCode,
+        status: 'pending_review',
+        reporterUserId: req.authUser!.id,
+        reporterName: req.authUser!.name,
+        childName: childName.trim().slice(0, 80),
+        age: Math.round(parsedAge),
+        gender: gender === 'girl' ? 'girl' : 'boy',
+        heightCm: Math.round(parsedHeight),
+        clothingColor: clothingColor.trim().slice(0, 60),
+        clothingType: clothingType.trim().slice(0, 100),
+        distinguishingMarks:
+          typeof distinguishingMarks === 'string' ? distinguishingMarks.trim().slice(0, 240) : '',
+        lastSeenTime: lastSeenTime.trim().slice(0, 40),
+        lastSeenAddress: lastSeenAddress.trim().slice(0, 160),
+        lat: Number(lat.toFixed(5)),
+        lng: Number(lng.toFixed(5)),
+        photoDataUrl: safePhoto,
+        parentPhone: parentPhone.trim().slice(0, 30),
+        searchRadiusKm: 1.5,
+        alertSent: false,
+        reachedResidentsCount: 0,
+        cameraMatches: [],
+        sightings: [],
+        auditLog: [
+          {
+            id: `aud-${crypto.randomUUID().slice(0, 6)}`,
+            action: 'REPORT_SUBMITTED',
+            actorName: req.authUser!.name,
+            actorRole: 'resident',
+            details: `Жаңа өтініш тіркелді (${caseCode}), статус: Тексерілуде`,
+            timestamp: now,
+          },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      db.missingChildCases.unshift(newCase);
+      persistDb();
+
+      const visible = sortMissingChildCases(db.missingChildCases)
+        .map((item) => sanitizeMissingChildForViewer(item, req.authUser!))
+        .filter((item): item is MissingChildCase => item !== null);
+
+      res.status(201).json({
+        case: sanitizeMissingChildForViewer(newCase, req.authUser!),
+        cases: visible,
+      });
+    }
+  );
+
+  app.post('/api/missing-child/:id/approve', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!isMissingChildAdmin(req.authUser)) {
+      res.status(403).json({ error: 'Only Administration or Emergency Department can verify missing child cases.' });
+      return;
+    }
+
+    const db = getDb();
+    const target = db.missingChildCases.find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Missing child case not found.' });
+      return;
+    }
+
+    const { decision, radiusKm, reason } = req.body ?? {};
+    const now = new Date().toISOString();
+    const actorRole = `government/${req.authUser!.department || 'administration'}`;
+
+    if (decision === 'reject') {
+      target.status = 'rejected';
+      target.rejectionReason =
+        typeof reason === 'string' && reason.trim()
+          ? reason.trim().slice(0, 200)
+          : 'Тексеру нәтижесінде қабылданбады';
+      target.updatedAt = now;
+      target.auditLog.unshift({
+        id: `aud-${crypto.randomUUID().slice(0, 6)}`,
+        action: 'CASE_REJECTED',
+        actorName: req.authUser!.name,
+        actorRole,
+        details: target.rejectionReason,
+        timestamp: now,
+      });
+      persistDb();
+      res.json({ case: target, cases: sortMissingChildCases(db.missingChildCases) });
+      return;
+    }
+
+    const rawRadius = typeof radiusKm === 'number' ? radiusKm : target.searchRadiusKm || 2.0;
+    const clampedRadius = Math.max(0.5, Math.min(5.0, Math.round(rawRadius * 2) / 2));
+
+    if (decision === 'update_radius' && target.status === 'searching') {
+      target.searchRadiusKm = clampedRadius;
+      target.cameraMatches = generateAttributeCameraMatches({
+        lat: target.lat,
+        lng: target.lng,
+        radiusKm: clampedRadius,
+        clothingColor: target.clothingColor,
+        clothingType: target.clothingType,
+        heightCm: target.heightCm,
+        age: target.age,
+      });
+      target.updatedAt = now;
+      target.auditLog.unshift({
+        id: `aud-${crypto.randomUUID().slice(0, 6)}`,
+        action: 'RADIUS_UPDATED',
+        actorName: req.authUser!.name,
+        actorRole,
+        details: `Іздеу радиусы ${clampedRadius.toFixed(1)} км болып жаңартылды`,
+        timestamp: now,
+      });
+      persistDb();
+      res.json({ case: target, cases: sortMissingChildCases(db.missingChildCases) });
+      return;
+    }
+
+    if (target.status !== 'pending_review' && target.status !== 'searching') {
+      res.status(400).json({ error: 'Closed or resolved cases cannot be re-approved.' });
+      return;
+    }
+
+    target.status = 'searching';
+    target.searchRadiusKm = clampedRadius;
+    target.approvedBy = req.authUser!.name;
+    target.approvedAt = now;
+    target.updatedAt = now;
+    target.cameraMatches = generateAttributeCameraMatches({
+      lat: target.lat,
+      lng: target.lng,
+      radiusKm: clampedRadius,
+      clothingColor: target.clothingColor,
+      clothingType: target.clothingType,
+      heightCm: target.heightCm,
+      age: target.age,
+    });
+    target.auditLog.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 6)}`,
+      action: 'CASE_APPROVED',
+      actorName: req.authUser!.name,
+      actorRole,
+      details: `Өтініш расталды, іздеу радиусы: ${clampedRadius.toFixed(1)} км, ${target.cameraMatches.length} AI камера кадры табылды`,
+      timestamp: now,
+    });
+
+    persistDb();
+    res.json({ case: target, cases: sortMissingChildCases(db.missingChildCases) });
+  });
+
+  app.post('/api/missing-child/:id/alert', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!isMissingChildAdmin(req.authUser)) {
+      res.status(403).json({ error: 'Only Administration or Emergency Department can dispatch zone alerts.' });
+      return;
+    }
+
+    const db = getDb();
+    const target = db.missingChildCases.find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Missing child case not found.' });
+      return;
+    }
+    if (target.status !== 'searching') {
+      res.status(400).json({ error: 'Case must be approved before sending zone alerts.' });
+      return;
+    }
+
+    const { radiusKm } = req.body ?? {};
+    if (typeof radiusKm === 'number' && !Number.isNaN(radiusKm)) {
+      target.searchRadiusKm = Math.max(0.5, Math.min(5.0, Math.round(radiusKm * 2) / 2));
+    }
+
+    const registeredResidentsInZone = db.users.filter((u) => {
+      if (u.role !== 'resident') return false;
+      const uLat = typeof u.homeLat === 'number' ? u.homeLat : 44.8489;
+      const uLng = typeof u.homeLng === 'number' ? u.homeLng : 65.4912;
+      return haversineKmServer(uLat, uLng, target.lat, target.lng) <= target.searchRadiusKm;
+    }).length;
+
+    // Realistic Kyzylorda neighborhood density estimate within chosen radius (demo SMS count)
+    const simulatedZoneResidents = Math.max(
+      12,
+      Math.round(Math.PI * target.searchRadiusKm * target.searchRadiusKm * 11) + registeredResidentsInZone
+    );
+
+    const now = new Date().toISOString();
+    target.alertSent = true;
+    target.alertSentAt = now;
+    target.reachedResidentsCount = simulatedZoneResidents;
+    target.updatedAt = now;
+
+    const clothesSummary = `${target.clothingColor} ${target.clothingType}`.trim();
+    db.notifications.unshift({
+      id: `notif-mc-${crypto.randomUUID().slice(0, 6)}`,
+      title: {
+        kk: `ШҰҒЫЛ: Бала жоғалды (${target.age} жас) — ${target.searchRadiusKm.toFixed(1)} км аймақ`,
+        ru: `СРОЧНО: Пропал ребёнок (${target.age} лет) — зона ${target.searchRadiusKm.toFixed(1)} км`,
+        en: `URGENT: Missing Child (${target.age} yrs) — ${target.searchRadiusKm.toFixed(1)} km zone`,
+      },
+      message: {
+        kk: `Бала жоғалды: ${target.age} жас, ${clothesSummary}, соңғы рет ${target.lastSeenAddress} (${target.lastSeenTime}) көрген. Көрсеңіз 102 немесе 109-ға хабарласыңыз.`,
+        ru: `Пропал ребёнок: ${target.age} лет, ${clothesSummary}, последний раз видели: ${target.lastSeenAddress} (${target.lastSeenTime}). Если видели — звоните 102 или 109.`,
+        en: `Missing child: ${target.age} yrs, ${clothesSummary}, last seen at ${target.lastSeenAddress} (${target.lastSeenTime}). If seen, call 102 or 109.`,
+      },
+      channel: 'missing_child',
+      createdAt: now,
+    });
+
+    target.auditLog.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 6)}`,
+      action: 'ZONE_ALERT_SENT',
+      actorName: req.authUser!.name,
+      actorRole: `government/${req.authUser!.department || 'administration'}`,
+      details: `${target.searchRadiusKm.toFixed(1)} км аймаққа хабарлама жіберілді · SMS жіберілді: ${simulatedZoneResidents} адам (демо)`,
+      timestamp: now,
+    });
+
+    persistDb();
+    res.json({
+      case: target,
+      cases: sortMissingChildCases(db.missingChildCases),
+      notifications: db.notifications,
+      reachedResidentsCount: simulatedZoneResidents,
+    });
+  });
+
+  app.post('/api/missing-child/:id/sighting', requireAuth, (req: AuthenticatedRequest, res) => {
+    const db = getDb();
+    const target = db.missingChildCases.find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Missing child case not found.' });
+      return;
+    }
+    if (target.status !== 'searching' || !target.alertSent) {
+      res.status(400).json({ error: 'Sightings can only be reported for active searching cases.' });
+      return;
+    }
+
+    const { locationNote, description, lat, lng } = req.body ?? {};
+    if (typeof locationNote !== 'string' || locationNote.trim().length < 2) {
+      res.status(400).json({ error: 'Please specify where you saw the child.' });
+      return;
+    }
+    if (typeof description !== 'string' || description.trim().length < 4) {
+      res.status(400).json({ error: 'Please provide a brief description.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const sighting = {
+      id: `sight-${crypto.randomUUID().slice(0, 6)}`,
+      reporterUserId: req.authUser!.id,
+      reporterName: req.authUser!.name,
+      lat: typeof lat === 'number' && !Number.isNaN(lat) ? Number(lat.toFixed(5)) : target.lat,
+      lng: typeof lng === 'number' && !Number.isNaN(lng) ? Number(lng.toFixed(5)) : target.lng,
+      locationNote: locationNote.trim().slice(0, 160),
+      description: description.trim().slice(0, 400),
+      createdAt: now,
+    };
+
+    target.sightings.unshift(sighting);
+    target.updatedAt = now;
+    target.auditLog.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 6)}`,
+      action: 'SIGHTING_REPORTED',
+      actorName: req.authUser!.name,
+      actorRole: req.authUser!.role,
+      details: `«Мен көрдім» хабарламасы: ${sighting.locationNote}`,
+      timestamp: now,
+    });
+
+    persistDb();
+    res.status(201).json({
+      sighting,
+      case: sanitizeMissingChildForViewer(target, req.authUser!),
+    });
+  });
+
+  app.post(
+    '/api/missing-child/:id/camera-match/:matchId',
+    requireAuth,
+    (req: AuthenticatedRequest, res) => {
+      if (!isMissingChildAdmin(req.authUser)) {
+        res.status(403).json({ error: 'Only Administration or Emergency Department operators can review AI matches.' });
+        return;
+      }
+
+      const db = getDb();
+      const target = db.missingChildCases.find((c) => c.id === req.params.id);
+      if (!target) {
+        res.status(404).json({ error: 'Missing child case not found.' });
+        return;
+      }
+
+      const match = target.cameraMatches.find((m) => m.id === req.params.matchId);
+      if (!match) {
+        res.status(404).json({ error: 'Camera match not found.' });
+        return;
+      }
+
+      const { decision } = req.body ?? {};
+      if (decision !== 'confirmed' && decision !== 'dismissed') {
+        res.status(400).json({ error: 'Decision must be confirmed or dismissed.' });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      match.operatorDecision = decision;
+      match.reviewedBy = req.authUser!.name;
+      match.reviewedAt = now;
+      target.updatedAt = now;
+      target.auditLog.unshift({
+        id: `aud-${crypto.randomUUID().slice(0, 6)}`,
+        action: decision === 'confirmed' ? 'CAMERA_MATCH_CONFIRMED' : 'CAMERA_MATCH_DISMISSED',
+        actorName: req.authUser!.name,
+        actorRole: `government/${req.authUser!.department || 'administration'}`,
+        details: `${match.cameraId} (${match.similarityPct}%): ${
+          decision === 'confirmed' ? 'Оператор растады' : 'Оператор ұқсамайды деп белгіледі'
+        }`,
+        timestamp: now,
+      });
+
+      persistDb();
+      res.json({ case: target, cases: sortMissingChildCases(db.missingChildCases) });
+    }
+  );
+
+  app.post('/api/missing-child/:id/resolve', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (!isMissingChildAdmin(req.authUser)) {
+      res.status(403).json({ error: 'Only Administration or Emergency Department can close cases.' });
+      return;
+    }
+
+    const db = getDb();
+    const target = db.missingChildCases.find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Missing child case not found.' });
+      return;
+    }
+
+    const { outcome } = req.body ?? {};
+    const finalStatus = outcome === 'closed' ? 'closed' : 'found';
+    const now = new Date().toISOString();
+
+    // Privacy safeguard: wipe photo and personal identifiers, preserve only anonymized statistics & audit log
+    target.status = finalStatus;
+    target.resolvedAt = now;
+    target.resolvedBy = req.authUser!.name;
+    target.updatedAt = now;
+    target.privacyWiped = true;
+    target.photoDataUrl = undefined;
+    target.parentPhone = undefined;
+    target.childName = 'Анонимделген';
+    target.reporterName = 'Анонимделген';
+    target.distinguishingMarks = '';
+    target.sightings = target.sightings.map((s) => ({
+      ...s,
+      reporterName: 'Анонимделген',
+    }));
+
+    target.auditLog.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 6)}`,
+      action: finalStatus === 'found' ? 'CASE_FOUND_PRIVACY_WIPED' : 'CASE_CLOSED_PRIVACY_WIPED',
+      actorName: req.authUser!.name,
+      actorRole: `government/${req.authUser!.department || 'administration'}`,
+      details:
+        finalStatus === 'found'
+          ? 'Бала табылды. Фото және жеке деректер өшірілді (тек статистика сақталды).'
+          : 'Іс жабылды. Фото және жеке деректер өшірілді (тек статистика сақталды).',
+      timestamp: now,
+    });
+
+    persistDb();
+    res.json({ case: target, cases: sortMissingChildCases(db.missingChildCases) });
+  });
 
   // --- MULTILINGUAL AI ASSISTANT ---
   app.post('/api/ai/assistant', async (req, res) => {

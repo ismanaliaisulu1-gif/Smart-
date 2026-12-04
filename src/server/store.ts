@@ -11,6 +11,8 @@ import type {
   EmergencyAlert,
   EmergencyThresholds,
   Language,
+  MissingChildCameraMatch,
+  MissingChildCase,
   NotificationItem,
   UserRole,
 } from '../types/city.ts';
@@ -27,6 +29,7 @@ export interface CityDatabase {
   emergencyAlerts: EmergencyAlert[];
   emergencyThresholds: EmergencyThresholds;
   notifications: NotificationItem[];
+  missingChildCases: MissingChildCase[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -46,13 +49,251 @@ export function verifyPassword(password: string, hash: string, salt: string): bo
   return crypto.timingSafeEqual(derived, storedBuf);
 }
 
+export function haversineKmServer(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export interface CityCameraNode {
+  cameraId: string;
+  cameraName: string;
+  district: string;
+  lat: number;
+  lng: number;
+}
+
+export const CITY_CAMERA_NODES: CityCameraNode[] = [
+  {
+    cameraId: 'CAM-KZO-014',
+    cameraName: 'Жібек жолы & Қорқыт Ата қиылысы',
+    district: 'Орталық аудан',
+    lat: 44.8442,
+    lng: 65.4976,
+  },
+  {
+    cameraId: 'CAM-KZO-007',
+    cameraName: 'Орталық алаң — Әйтеке би саябағы',
+    district: 'Орталық аудан',
+    lat: 44.8491,
+    lng: 65.4898,
+  },
+  {
+    cameraId: 'CAM-KZO-021',
+    cameraName: 'Абай даңғылы — №3 мектеп маңы',
+    district: 'Орталық аудан',
+    lat: 44.8524,
+    lng: 65.4945,
+  },
+  {
+    cameraId: 'CAM-SYR-003',
+    cameraName: 'Сырдария жағалауы — Гидробекет №2',
+    district: 'Оңтүстік жағалау',
+    lat: 44.8352,
+    lng: 65.4798,
+  },
+  {
+    cameraId: 'CAM-KZO-032',
+    cameraName: 'Ақмешіт шағын ауданы — Орталық аялдама',
+    district: 'Ақмешіт',
+    lat: 44.8594,
+    lng: 65.5021,
+  },
+  {
+    cameraId: 'CAM-KZO-045',
+    cameraName: 'Сол жағалау — Тәуелсіздік даңғылы',
+    district: 'Сол жағалау',
+    lat: 44.8295,
+    lng: 65.4682,
+  },
+];
+
+export function generateAttributeCameraMatches(params: {
+  lat: number;
+  lng: number;
+  radiusKm: number;
+  clothingColor: string;
+  clothingType: string;
+  heightCm: number;
+  age: number;
+}): MissingChildCameraMatch[] {
+  const { lat, lng, radiusKm, clothingColor, clothingType, heightCm, age } = params;
+  const ranked = CITY_CAMERA_NODES.map((cam) => ({
+    cam,
+    dist: haversineKmServer(lat, lng, cam.lat, cam.lng),
+  }))
+    .sort((a, b) => a.dist - b.dist);
+
+  const inside = ranked.filter((item) => item.dist <= Math.max(radiusKm, 0.8));
+  const selected = (inside.length >= 2 ? inside : ranked).slice(0, 3);
+  const now = Date.now();
+  const baseScores = [78, 71, 63];
+
+  return selected.map(({ cam, dist }, idx) => {
+    const minutesAgo = 6 + idx * 9;
+    const capturedAt = new Date(now - minutesAgo * 60_000).toISOString();
+    const roundedDist = Number(dist.toFixed(2));
+    const score = Math.max(54, Math.min(89, baseScores[idx] - Math.round(dist * 2)));
+    const clothes = `${clothingColor} ${clothingType}`.trim();
+    return {
+      id: `match-${cam.cameraId.toLowerCase()}-${idx + 1}`,
+      cameraId: cam.cameraId,
+      cameraName: cam.cameraName,
+      district: cam.district,
+      lat: cam.lat,
+      lng: cam.lng,
+      capturedAt,
+      similarityPct: score,
+      matchedAttributes: {
+        kk: `${clothes}, бойы ~${heightCm} см, жасы ~${age} шамасында (${roundedDist} км)`,
+        ru: `${clothes}, рост ~${heightCm} см, возраст ~${age} лет (${roundedDist} км)`,
+        en: `${clothes}, height ~${heightCm} cm, approx. age ${age} (${roundedDist} km)`,
+      },
+      operatorDecision: 'pending',
+      distanceKm: roundedDist,
+    };
+  });
+}
+
+function createDemoMissingChildCases(): MissingChildCase[] {
+  return [
+    {
+      id: 'mc-demo-001',
+      caseCode: 'MC-KZO-104',
+      status: 'searching',
+      reporterUserId: 'demo-resident-parent',
+      reporterName: 'Гүлнар Сәрсенова',
+      childName: 'Әлихан',
+      age: 7,
+      gender: 'boy',
+      heightCm: 122,
+      clothingColor: 'Қызыл',
+      clothingType: 'куртка, көк шалбар',
+      distinguishingMarks: 'Қара рюкзагы бар, ақ кроссовка',
+      lastSeenTime: '15:20',
+      lastSeenAddress: 'Орталық алаң, Әйтеке би саябағы маңы',
+      lat: 44.8482,
+      lng: 65.4895,
+      parentPhone: '+7 (701) 555-01-48',
+      searchRadiusKm: 2.0,
+      alertSent: true,
+      alertSentAt: '2026-12-04T09:30:00.000Z',
+      reachedResidentsCount: 142,
+      cameraMatches: [
+        {
+          id: 'match-demo-01',
+          cameraId: 'CAM-KZO-007',
+          cameraName: 'Орталық алаң — Әйтеке би саябағы',
+          district: 'Орталық аудан',
+          lat: 44.8491,
+          lng: 65.4898,
+          capturedAt: '2026-12-04T09:24:00.000Z',
+          similarityPct: 78,
+          matchedAttributes: {
+            kk: 'Қызыл куртка, бойы ~120 см, қара рюкзак (0.11 км)',
+            ru: 'Красная куртка, рост ~120 см, чёрный рюкзак (0.11 км)',
+            en: 'Red jacket, height ~120 cm, black backpack (0.11 km)',
+          },
+          operatorDecision: 'pending',
+          distanceKm: 0.11,
+        },
+        {
+          id: 'match-demo-02',
+          cameraId: 'CAM-KZO-014',
+          cameraName: 'Жібек жолы & Қорқыт Ата қиылысы',
+          district: 'Орталық аудан',
+          lat: 44.8442,
+          lng: 65.4976,
+          capturedAt: '2026-12-04T09:31:00.000Z',
+          similarityPct: 72,
+          matchedAttributes: {
+            kk: 'Қызыл куртка, бойы ~122 см, жасы ~7 шамасында (0.78 км)',
+            ru: 'Красная куртка, рост ~122 см, возраст ~7 лет (0.78 км)',
+            en: 'Red jacket, height ~122 cm, approx. age 7 (0.78 km)',
+          },
+          operatorDecision: 'pending',
+          distanceKm: 0.78,
+        },
+        {
+          id: 'match-demo-03',
+          cameraId: 'CAM-KZO-021',
+          cameraName: 'Абай даңғылы — №3 мектеп маңы',
+          district: 'Орталық аудан',
+          lat: 44.8524,
+          lng: 65.4945,
+          capturedAt: '2026-12-04T09:38:00.000Z',
+          similarityPct: 64,
+          matchedAttributes: {
+            kk: 'Қызыл сырт киім, бойы ~125 см, батысқа бағытталған (0.61 км)',
+            ru: 'Красная верхняя одежда, рост ~125 см, движется на запад (0.61 км)',
+            en: 'Red outerwear, height ~125 cm, heading west (0.61 km)',
+          },
+          operatorDecision: 'pending',
+          distanceKm: 0.61,
+        },
+      ],
+      sightings: [
+        {
+          id: 'sight-demo-01',
+          reporterUserId: 'demo-resident',
+          reporterName: 'Aigerim Seitova',
+          lat: 44.8475,
+          lng: 65.4922,
+          locationNote: 'Әйтеке би көшесі, дәріхана жанында',
+          description: 'Қызыл курткалы бала саябақтан шығып, аялдама жаққа қарай жүрді.',
+          createdAt: '2026-12-04T09:40:00.000Z',
+        },
+      ],
+      auditLog: [
+        {
+          id: 'aud-demo-01',
+          action: 'REPORT_SUBMITTED',
+          actorName: 'Гүлнар Сәрсенова',
+          actorRole: 'resident',
+          details: 'Жоғалған бала туралы өтініш тіркелді (MC-KZO-104)',
+          timestamp: '2026-12-04T09:22:00.000Z',
+        },
+        {
+          id: 'aud-demo-02',
+          action: 'CASE_APPROVED',
+          actorName: 'Nurlan Akhmetov',
+          actorRole: 'government/administration',
+          details: 'Өтініш расталды, іздеу радиусы: 2.0 км',
+          timestamp: '2026-12-04T09:28:00.000Z',
+        },
+        {
+          id: 'aud-demo-03',
+          action: 'ZONE_ALERT_SENT',
+          actorName: 'Nurlan Akhmetov',
+          actorRole: 'government/administration',
+          details: '2.0 км аймақтағы тұрғындарға демо SMS/хабарлама жіберілді (142 адам)',
+          timestamp: '2026-12-04T09:30:00.000Z',
+        },
+      ],
+      approvedBy: 'Nurlan Akhmetov',
+      approvedAt: '2026-12-04T09:28:00.000Z',
+      createdAt: '2026-12-04T09:22:00.000Z',
+      updatedAt: '2026-12-04T09:40:00.000Z',
+    },
+  ];
+}
+
 function createDemoUser(
   id: string,
   name: string,
   email: string,
   role: UserRole,
   department: DepartmentId | undefined,
-  preferredLanguage: Language
+  preferredLanguage: Language,
+  homeLat?: number,
+  homeLng?: number
 ): StoredUser {
   const demoSecret = crypto.randomBytes(24).toString('hex');
   const { hash, salt } = hashPassword(demoSecret);
@@ -65,6 +306,8 @@ function createDemoUser(
     preferredLanguage,
     createdAt: '2026-11-10T08:00:00.000Z',
     isDemo: true,
+    homeLat,
+    homeLng,
     passwordHash: hash,
     passwordSalt: salt,
   };
@@ -72,8 +315,8 @@ function createDemoUser(
 
 function createInitialDatabase(): CityDatabase {
   const users: StoredUser[] = [
-    createDemoUser('demo-resident', 'Aigerim Seitova', 'resident@qyzylorda.demo', 'resident', undefined, 'kk'),
-    createDemoUser('demo-tourist', 'Daniel Mercer', 'tourist@qyzylorda.demo', 'tourist', undefined, 'en'),
+    createDemoUser('demo-resident', 'Aigerim Seitova', 'resident@qyzylorda.demo', 'resident', undefined, 'kk', 44.8489, 65.4912),
+    createDemoUser('demo-tourist', 'Daniel Mercer', 'tourist@qyzylorda.demo', 'tourist', undefined, 'en', 44.8470, 65.4880),
     createDemoUser('demo-gov-admin', 'Nurlan Akhmetov', 'admin@akimat-qyzylorda.demo', 'government', 'administration', 'ru'),
     createDemoUser('demo-gov-109', 'Madina Zhaksylykova', 'operator109@qyzylorda.demo', 'government', 'service_109', 'kk'),
     createDemoUser('demo-gov-emergency', 'Yerlan Tolegenov', 'dchs@qyzylorda.demo', 'government', 'emergency', 'ru'),
@@ -352,6 +595,7 @@ function createInitialDatabase(): CityDatabase {
       updatedBy: 'Emergency Department',
     },
     notifications,
+    missingChildCases: createDemoMissingChildCases(),
   };
 }
 
@@ -426,6 +670,16 @@ function initSchema(sqlite: DatabaseSync): void {
       updated_at TEXT NOT NULL,
       data TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS missing_child_cases (
+      id TEXT PRIMARY KEY,
+      position INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      reporter_user_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      data TEXT NOT NULL
+    );
   `);
 }
 
@@ -439,14 +693,30 @@ function getSqlite(): DatabaseSync {
   return sqliteInstance;
 }
 
-function readJsonRows<T>(sqlite: DatabaseSync, table: 'users' | 'complaints' | 'camera_incidents' | 'emergency_alerts' | 'notifications'): T[] {
+function readJsonRows<T>(
+  sqlite: DatabaseSync,
+  table:
+    | 'users'
+    | 'complaints'
+    | 'camera_incidents'
+    | 'emergency_alerts'
+    | 'notifications'
+    | 'missing_child_cases'
+): T[] {
   const rows = sqlite.prepare(`SELECT data FROM ${table} ORDER BY position ASC`).all() as Array<{ data: string }>;
   return rows.map((row) => JSON.parse(row.data) as T);
 }
 
 function countRows(
   sqlite: DatabaseSync,
-  table: 'users' | 'complaints' | 'camera_incidents' | 'emergency_alerts' | 'notifications' | 'settings'
+  table:
+    | 'users'
+    | 'complaints'
+    | 'camera_incidents'
+    | 'emergency_alerts'
+    | 'notifications'
+    | 'settings'
+    | 'missing_child_cases'
 ): number {
   const row = sqlite.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number } | undefined;
   return Number(row?.count ?? 0);
@@ -458,8 +728,16 @@ function loadFromSqlite(sqlite: DatabaseSync): CityDatabase {
     .prepare('SELECT data FROM settings WHERE id = ?')
     .get('emergencyThresholds') as { data: string } | undefined;
 
+  const loadedCases = readJsonRows<MissingChildCase>(sqlite, 'missing_child_cases');
+  const loadedUsers = readJsonRows<StoredUser>(sqlite, 'users').map((u) => {
+    if (u.id === 'demo-resident' && (typeof u.homeLat !== 'number' || typeof u.homeLng !== 'number')) {
+      return { ...u, homeLat: 44.8489, homeLng: 65.4912 };
+    }
+    return u;
+  });
+
   return {
-    users: readJsonRows<StoredUser>(sqlite, 'users'),
+    users: loadedUsers,
     complaints: readJsonRows<ComplaintRecord>(sqlite, 'complaints'),
     cameraIncidents: readJsonRows<CameraIncident>(sqlite, 'camera_incidents'),
     emergencyAlerts: readJsonRows<EmergencyAlert>(sqlite, 'emergency_alerts'),
@@ -467,6 +745,7 @@ function loadFromSqlite(sqlite: DatabaseSync): CityDatabase {
       ? (JSON.parse(thresholdRow.data) as EmergencyThresholds)
       : defaults.emergencyThresholds,
     notifications: readJsonRows<NotificationItem>(sqlite, 'notifications'),
+    missingChildCases: loadedCases.length > 0 ? loadedCases : defaults.missingChildCases,
   };
 }
 
@@ -479,6 +758,9 @@ export function getDb(): CityDatabase {
 
   if (hasUsers || hasSettings) {
     cachedDb = loadFromSqlite(sqlite);
+    if (countRows(sqlite, 'missing_child_cases') === 0) {
+      persistDb();
+    }
     return cachedDb;
   }
 
@@ -501,6 +783,9 @@ export function getDb(): CityDatabase {
         notifications: Array.isArray(parsed.notifications)
           ? parsed.notifications
           : fallback.notifications,
+        missingChildCases: Array.isArray(parsed.missingChildCases)
+          ? parsed.missingChildCases
+          : fallback.missingChildCases,
       };
       persistDb();
       return cachedDb;
@@ -542,6 +827,10 @@ export function persistDb(): void {
     `INSERT INTO settings (id, position, updated_at, data)
      VALUES (?, ?, ?, ?)`
   );
+  const insertMissingChild = sqlite.prepare(
+    `INSERT INTO missing_child_cases (id, position, status, reporter_user_id, created_at, updated_at, data)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  );
 
   sqlite.exec('BEGIN IMMEDIATE');
   try {
@@ -551,6 +840,7 @@ export function persistDb(): void {
     sqlite.exec('DELETE FROM emergency_alerts');
     sqlite.exec('DELETE FROM notifications');
     sqlite.exec('DELETE FROM settings');
+    sqlite.exec('DELETE FROM missing_child_cases');
 
     cachedDb.users.forEach((u, idx) => {
       insertUser.run(
@@ -619,6 +909,18 @@ export function persistDb(): void {
       cachedDb.emergencyThresholds.updatedAt || new Date().toISOString(),
       JSON.stringify(cachedDb.emergencyThresholds)
     );
+
+    cachedDb.missingChildCases.forEach((mc, idx) => {
+      insertMissingChild.run(
+        mc.id,
+        idx,
+        mc.status,
+        mc.reporterUserId,
+        mc.createdAt,
+        mc.updatedAt,
+        JSON.stringify(mc)
+      );
+    });
 
     sqlite.exec('COMMIT');
   } catch (err) {
@@ -715,6 +1017,7 @@ export function getDbStats(): DbStats {
     emergency_alerts: countRows(sqlite, 'emergency_alerts'),
     notifications: countRows(sqlite, 'notifications'),
     settings: countRows(sqlite, 'settings'),
+    missing_child_cases: countRows(sqlite, 'missing_child_cases'),
   };
 }
 
