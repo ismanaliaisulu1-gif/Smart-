@@ -1,0 +1,6 @@
+{
+  "name": "QYZYLORDA SMART AI",
+  "description": "Unified AI-powered Smart City ecosystem, Digital Twin, AI 109 civic service, smart mobility, emergency monitoring, and tourism platform for Kyzylorda, Kazakhstan.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
